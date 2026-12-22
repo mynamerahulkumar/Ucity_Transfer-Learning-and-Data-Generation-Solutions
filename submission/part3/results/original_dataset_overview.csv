@@ -1,0 +1,2 @@
+rows,columns,missing_values,duplicate_rows,loan_status_0,loan_status_1,numeric_columns,categorical_columns
+67463,24,0,0,61222,6241,24,0

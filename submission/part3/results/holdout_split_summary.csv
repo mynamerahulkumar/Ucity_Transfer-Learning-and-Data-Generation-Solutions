@@ -1,0 +1,4 @@
+split,rows
+train_real,53970
+test_real,13493
+synthetic_train_only,50000

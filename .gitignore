@@ -1,0 +1,64 @@
+# macOS / Windows
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+__MACOSX/
+
+# Office lock files
+~$*.docx
+~$*.doc
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Editors / IDEs
+.idea/
+.vscode/
+.cursor/
+*.swp
+*.swo
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Test / type / lint caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local logs
+*.log
+submission/part3/logs/
+
+# Large model weights (VGG16 checkpoint is ~512 MB; GitHub limit is 100 MB)
+*.pth
+*.pt
+*.ckpt
+submission/part2/models/
+submission/part3/models/
+
+# Generated / intermediate datasets
+starter_code/part2-synthetic/data/loan_status_1.csv
+starter_code/part2-synthetic/data/loan_continuous_expanded.csv
+submission/part3/generated/
+
+# Torch / model cache leftovers
+*.pt.tmp
+*.tmp
