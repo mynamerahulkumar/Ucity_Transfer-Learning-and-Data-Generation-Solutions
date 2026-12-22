@@ -26,7 +26,7 @@ def load_xy(df):
     return x_df, y_df
 
 def run_test(x_df, y_df):
-    mlp = MLPClassifier(max_iter=100)
+    mlp = MLPClassifier(max_iter=300, random_state=42)
     ## Feel free to play with these parameters if you want
     parameter_space = {
         'hidden_layer_sizes': [(5,10), (12), (2,5,10, 15)],

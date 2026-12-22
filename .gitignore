@@ -11,6 +11,8 @@ __MACOSX/
 
 # Python
 __pycache__/
+starter_code/part1-transfer/__pycache__/
+starter_code/part2-synthetic/__pycache__/
 *.py[cod]
 *$py.class
 *.so
@@ -25,6 +27,9 @@ build/
 venv/
 env/
 ENV/
+
+# Helper docs, not rubric deliverables
+docs/
 
 # Editors / IDEs
 .idea/
@@ -45,19 +50,16 @@ htmlcov/
 
 # Local logs
 *.log
-submission/part3/logs/
 
 # Large model weights (VGG16 checkpoint is ~512 MB; GitHub limit is 100 MB)
 *.pth
 *.pt
 *.ckpt
-submission/part2/models/
-submission/part3/models/
 
 # Generated / intermediate datasets
 starter_code/part2-synthetic/data/loan_status_1.csv
 starter_code/part2-synthetic/data/loan_continuous_expanded.csv
-submission/part3/generated/
+starter_code/part2-synthetic/data/synthetic_loan_data.csv
 
 # Torch / model cache leftovers
 *.pt.tmp

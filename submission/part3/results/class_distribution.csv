@@ -1,4 +1,0 @@
-dataset,rows,loan_status_0,loan_status_1
-original,67463,61222,6241
-synthetic,50000,0,50000
-augmented,117463,61222,56241

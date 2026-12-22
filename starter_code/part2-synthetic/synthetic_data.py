@@ -14,14 +14,8 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
 from pathlib import Path
-import json
 import random
 import time
-
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 def load_and_standardize_data(path):
     df = pd.read_csv(path, sep=',')
@@ -137,16 +131,12 @@ def generate_fake(mu, logvar, no_samples, scaler, model):
     return fake_data
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parents[1]
 ORIGINAL_DATA_PATH = SCRIPT_DIR / "data" / "loan_continuous.csv"
 MINORITY_DATA_PATH = SCRIPT_DIR / "data" / "loan_status_1.csv"
 EXPANDED_DATA_PATH = SCRIPT_DIR / "data" / "loan_continuous_expanded.csv"
-SUBMISSION_DIR = PROJECT_ROOT / "submission" / "part3"
-RESULTS_DIR = SUBMISSION_DIR / "results"
-PLOTS_DIR = SUBMISSION_DIR / "plots"
-MODELS_DIR = SUBMISSION_DIR / "models"
-GENERATED_DIR = SUBMISSION_DIR / "generated"
-LOGS_DIR = SUBMISSION_DIR / "logs"
+SYNTHETIC_DATA_PATH = SCRIPT_DIR / "data" / "synthetic_loan_data.csv"
+MODEL_PATH = SCRIPT_DIR / "vae_model.pth"
+CHECKPOINT_PATH = SCRIPT_DIR / "vae_checkpoint.pth"
 
 SEED = 42
 VAE_EPOCHS = 800
@@ -168,11 +158,6 @@ def set_seed(seed=SEED):
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-
-
-def ensure_output_dirs():
-    for path in (RESULTS_DIR, PLOTS_DIR, MODELS_DIR, GENERATED_DIR, LOGS_DIR):
-        path.mkdir(parents=True, exist_ok=True)
 
 
 def inspect_original_dataset(path=ORIGINAL_DATA_PATH):
@@ -283,8 +268,6 @@ def fit_vae(model, train_loader, val_loader, optimizer, criterion, device, epoch
     history = {"train_loss": [], "val_loss": []}
     best_val = float("inf")
     best_state = None
-    checkpoint_path = MODELS_DIR / "vae_checkpoint.pth"
-
     for epoch in range(1, epochs + 1):
         train_loss = train_vae(model, train_loader, optimizer, criterion, device)
         val_loss = validate_vae(model, val_loader, criterion, device)
@@ -309,9 +292,8 @@ def fit_vae(model, train_loader, val_loader, optimizer, criterion, device, epoch
                     "history": history,
                     "best_val": best_val,
                 },
-                checkpoint_path,
+                CHECKPOINT_PATH,
             )
-            pd.DataFrame(history).to_csv(RESULTS_DIR / "vae_loss_history.csv", index=False)
 
     if best_state is not None:
         model.load_state_dict(best_state)
@@ -354,87 +336,6 @@ def validate_synthetic_frame(fake_df, original_df, expected_rows=SYNTHETIC_COUNT
     if not np.isfinite(numeric.to_numpy()).all():
         raise ValueError("Synthetic data contains non-finite values")
     return True
-
-
-def plot_class_distribution(original_df, augmented_df):
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-    original_counts = original_df[TARGET_COLUMN].value_counts().sort_index()
-    augmented_counts = augmented_df[TARGET_COLUMN].value_counts().sort_index()
-    axes[0].bar(original_counts.index.astype(str), original_counts.values, color=["#4C78A8", "#F58518"])
-    axes[0].set_title("Original class distribution")
-    axes[0].set_xlabel("Loan Status")
-    axes[0].set_ylabel("Count")
-    axes[1].bar(augmented_counts.index.astype(str), augmented_counts.values, color=["#4C78A8", "#F58518"])
-    axes[1].set_title("Augmented class distribution")
-    axes[1].set_xlabel("Loan Status")
-    fig.tight_layout()
-    fig.savefig(PLOTS_DIR / "class_distribution.png", dpi=150)
-    plt.close(fig)
-
-    # Also save the individual graphs requested by the project brief.
-    for counts, title, filename in (
-        (original_counts, "Original class distribution", "original_class_distribution.png"),
-        (augmented_counts, "Augmented class distribution", "augmented_class_distribution.png"),
-    ):
-        plt.figure(figsize=(5, 4))
-        plt.bar(counts.index.astype(str), counts.values, color=["#4C78A8", "#F58518"])
-        plt.title(title)
-        plt.xlabel("Loan Status")
-        plt.ylabel("Count")
-        plt.tight_layout()
-        plt.savefig(PLOTS_DIR / filename, dpi=150)
-        plt.close()
-
-
-def plot_metric_comparison(comparison_df):
-    metrics = ["precision", "recall", "f1"]
-    for metric in metrics:
-        plt.figure(figsize=(7, 4))
-        subset = comparison_df[comparison_df["metric"] == metric]
-        labels = ["Status {}".format(status) for status in subset["loan_status"]]
-        x = np.arange(len(labels))
-        width = 0.35
-        plt.bar(x - width / 2, subset["original"], width, label="Original")
-        plt.bar(x + width / 2, subset["augmented"], width, label="Augmented")
-        plt.xticks(x, labels)
-        plt.ylim(0, 1)
-        plt.ylabel(metric.capitalize())
-        plt.title("{} comparison".format(metric.capitalize()))
-        plt.legend()
-        plt.tight_layout()
-        plt.savefig(PLOTS_DIR / "{}_comparison.png".format(metric), dpi=150)
-        plt.close()
-
-    plt.figure(figsize=(8, 5))
-    x = np.arange(len(comparison_df))
-    width = 0.35
-    labels = [
-        "{} {}".format(row.metric, row.loan_status) for row in comparison_df.itertuples()
-    ]
-    plt.bar(x - width / 2, comparison_df["original"], width, label="Original")
-    plt.bar(x + width / 2, comparison_df["augmented"], width, label="Augmented")
-    plt.xticks(x, labels, rotation=45, ha="right")
-    plt.ylim(0, 1)
-    plt.ylabel("Score")
-    plt.title("Baseline vs augmented metrics")
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(PLOTS_DIR / "metrics_comparison.png", dpi=150)
-    plt.close()
-
-
-def plot_vae_history(history):
-    epochs = list(range(1, len(history["train_loss"]) + 1))
-    plt.figure(figsize=(8, 5))
-    plt.plot(epochs, history["train_loss"], label="Train")
-    plt.plot(epochs, history["val_loss"], label="Validation")
-    plt.xlabel("Epoch")
-    plt.ylabel("VAE loss")
-    plt.title("VAE training and validation loss")
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(PLOTS_DIR / "vae_training_loss.png", dpi=150)
-    plt.close()
 
 
 def held_out_comparison(original_df, synthetic_df):
@@ -512,24 +413,17 @@ def comparison_table(baseline_report, augmented_report):
 def main():
     # Get a device and set up data paths. You need paths for the original data, the data with just loan status = 1 and the new augmented dataset.
     set_seed()
-    ensure_output_dirs()
     device = get_device()
     print("Using device:", device)
 
     original_df, summary, overview = inspect_original_dataset()
-    summary.to_csv(RESULTS_DIR / "original_dataset_summary.csv", index=False)
-    pd.DataFrame([overview]).to_csv(RESULTS_DIR / "original_dataset_overview.csv", index=False)
     print("Original dataset overview:", overview)
 
     # Baseline must be established before adding synthetic data.
-    baseline_log = LOGS_DIR / "baseline_test_model_report.json"
     print("Running baseline test_model on the original dataset...")
     baseline_start = time.time()
     baseline_report = test_model(str(ORIGINAL_DATA_PATH))
     baseline_elapsed = time.time() - baseline_start
-    baseline_rows = report_to_metric_rows(baseline_report, "original")
-    pd.DataFrame(baseline_rows).to_csv(RESULTS_DIR / "baseline_metrics.csv", index=False)
-    baseline_log.write_text(json.dumps({"elapsed_seconds": baseline_elapsed, "report": baseline_report}, default=str, indent=2), encoding="utf-8")
     print("Baseline evaluation finished in {:.1f}s".format(baseline_elapsed))
 
     # Split the data out with loan status = 1
@@ -556,7 +450,6 @@ def main():
     model, history = fit_vae(
         model, train_loader, val_loader, optimizer, criterion, device, epochs=VAE_EPOCHS
     )
-    plot_vae_history(history)
     torch.save(
         {
             "state_dict": model.state_dict(),
@@ -564,7 +457,7 @@ def main():
             "epochs": VAE_EPOCHS,
             "history": history,
         },
-        MODELS_DIR / "vae_model.pth",
+        MODEL_PATH,
     )
 
     scaler = train_loader.dataset.standardizer
@@ -577,72 +470,36 @@ def main():
     synthetic_df[TARGET_COLUMN] = 1
     synthetic_df = clip_synthetic_features(synthetic_df, original_df)
     validate_synthetic_frame(synthetic_df, original_df, expected_rows=SYNTHETIC_COUNT)
-    synthetic_path = GENERATED_DIR / "synthetic_loan_data.csv"
-    synthetic_df.to_csv(synthetic_path, index=False)
+    synthetic_df.to_csv(SYNTHETIC_DATA_PATH, index=False)
 
     # Combine the new data with original dataset
     augmented_df = pd.concat([original_df, synthetic_df], ignore_index=True)
     if list(augmented_df.columns) != list(original_df.columns):
         raise ValueError("Augmented columns do not match the original dataset")
-    augmented_path = GENERATED_DIR / "augmented_loan_data.csv"
-    augmented_df.to_csv(augmented_path, index=False)
     augmented_df.to_csv(EXPANDED_DATA_PATH, index=False)
 
-    class_distribution = pd.DataFrame(
-        [
-            {
-                "dataset": "original",
-                "rows": int(len(original_df)),
-                "loan_status_0": int((original_df[TARGET_COLUMN] == 0).sum()),
-                "loan_status_1": int((original_df[TARGET_COLUMN] == 1).sum()),
-            },
-            {
-                "dataset": "synthetic",
-                "rows": int(len(synthetic_df)),
-                "loan_status_0": int((synthetic_df[TARGET_COLUMN] == 0).sum()),
-                "loan_status_1": int((synthetic_df[TARGET_COLUMN] == 1).sum()),
-            },
-            {
-                "dataset": "augmented",
-                "rows": int(len(augmented_df)),
-                "loan_status_0": int((augmented_df[TARGET_COLUMN] == 0).sum()),
-                "loan_status_1": int((augmented_df[TARGET_COLUMN] == 1).sum()),
-            },
-        ]
+    print(
+        "Class distribution original: status 0 = {}, status 1 = {}".format(
+            int((original_df[TARGET_COLUMN] == 0).sum()),
+            int((original_df[TARGET_COLUMN] == 1).sum()),
+        )
     )
-    class_distribution.to_csv(RESULTS_DIR / "class_distribution.csv", index=False)
-    plot_class_distribution(original_df, augmented_df)
+    print(
+        "Class distribution augmented: status 0 = {}, status 1 = {}".format(
+            int((augmented_df[TARGET_COLUMN] == 0).sum()),
+            int((augmented_df[TARGET_COLUMN] == 1).sum()),
+        )
+    )
 
     print("Running test_model on the augmented dataset...")
-    augmented_start = time.time()
-    augmented_report = test_model(str(augmented_path))
-    augmented_elapsed = time.time() - augmented_start
-    (LOGS_DIR / "augmented_test_model_report.json").write_text(
-        json.dumps({"elapsed_seconds": augmented_elapsed, "report": augmented_report}, default=str, indent=2),
-        encoding="utf-8",
-    )
+    augmented_report = test_model(str(EXPANDED_DATA_PATH))
 
-    pretty, plot_df = comparison_table(baseline_report, augmented_report)
-    pretty.to_csv(RESULTS_DIR / "model_comparison.csv", index=False)
-    plot_metric_comparison(plot_df)
-
-    holdout_baseline, holdout_augmented, n_train, n_test = held_out_comparison(original_df, synthetic_df)
-    holdout_pretty, _ = comparison_table(holdout_baseline, holdout_augmented)
-    holdout_pretty.to_csv(RESULTS_DIR / "holdout_model_comparison.csv", index=False)
-    pd.DataFrame(
-        [
-            {"split": "train_real", "rows": n_train},
-            {"split": "test_real", "rows": n_test},
-            {"split": "synthetic_train_only", "rows": len(synthetic_df)},
-        ]
-    ).to_csv(RESULTS_DIR / "holdout_split_summary.csv", index=False)
+    pretty, _ = comparison_table(baseline_report, augmented_report)
 
     print("Synthetic rows generated:", len(synthetic_df))
     print("Augmented rows:", len(augmented_df))
     print("Official comparison:")
     print(pretty.to_string(index=False))
-    print("Held-out comparison:")
-    print(holdout_pretty.to_string(index=False))
     return {
         "baseline_report": baseline_report,
         "augmented_report": augmented_report,
